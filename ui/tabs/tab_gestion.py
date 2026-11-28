@@ -4,7 +4,7 @@ from datetime import datetime
 from CTkMessagebox import CTkMessagebox
 from core.config import COLORS, fmt_moneda, CTkToolTip
 from database import database as db
-from ui.modals import FormularioMensajero, VentanaResumen, DialogoExito
+from ui.modals import FormularioMensajero, VentanaResumen, DialogoExito, pedir_contrasena
 from database.exportador import exportar_servicios_pendientes
 import tkinter as tk
 
@@ -36,8 +36,8 @@ class TabGestion(ctk.CTkFrame):
         contenedor = ctk.CTkFrame(self, fg_color="transparent")
         contenedor.pack(fill="both", expand=True)
         contenedor.grid_columnconfigure(0, weight=1, minsize=280) # Mensajeros
-        contenedor.grid_columnconfigure(1, weight=1, minsize=260) # Turnero
-        contenedor.grid_columnconfigure(2, weight=2, minsize=400) # Servicios
+        contenedor.grid_columnconfigure(1, weight=2, minsize=400) # Servicios
+        contenedor.grid_columnconfigure(2, weight=1, minsize=260) # Turnero
         contenedor.grid_rowconfigure(0, weight=1)
 
         # ── Panel Izquierdo: CRUD Mensajeros ──
@@ -83,43 +83,13 @@ class TabGestion(ctk.CTkFrame):
         self.lista_mensajeros.pack(fill="both", expand=True, padx=5, pady=(0, 10))
 
         # Panel Derecho: Botones
-        # --- Protección por contraseña para Editar y Eliminar ---
-        def pedir_contrasena(callback):
-            dialog = ctk.CTkToplevel(self)
-            dialog.title("Contraseña requerida")
-            dialog.geometry("320x150")
-            dialog.resizable(False, False)
-            dialog.transient(self.app)
-            # Centrar
-            dialog.update()
-            x = self.app.winfo_x() + (self.app.winfo_width() // 2) - (320 // 2)
-            y = self.app.winfo_y() + (self.app.winfo_height() // 2) - (150 // 2)
-            dialog.geometry(f"320x150+{x}+{y}")
-            dialog.lift()
-            dialog.after(100, dialog.grab_set)
 
-            ctk.CTkLabel(dialog, text="Ingrese la contraseña", font=ctk.CTkFont(size=14, weight="bold")).pack(pady=(18, 8))
-            entry = ctk.CTkEntry(dialog, show="*", width=180)
-            entry.pack(pady=5)
-
-            def check():
-                if entry.get() == db.get_app_password():
-                    dialog.destroy()
-                    callback()
-                else:
-                    CTkMessagebox(title="Error", message="Contraseña incorrecta", icon="cancel")
-                    entry.delete(0, "end")
-                    entry.focus()
-
-            ctk.CTkButton(dialog, text="Aceptar", command=check).pack(pady=12)
-            entry.bind("<Return>", lambda e: check())
-            entry.focus()
 
         self.btn_edit_mz = ctk.CTkButton(
             panel_izq, text="✏️ Editar Seleccionado", height=32,
             fg_color=COLORS["warning"], text_color="#ffffff",
             font=ctk.CTkFont(size=12, weight="bold"),
-            command=lambda: pedir_contrasena(self._abrir_form_editar)
+            command=lambda: pedir_contrasena(self, self._abrir_form_editar)
         )
         self.btn_edit_mz.pack(fill="x", padx=15, pady=(0, 5))
 
@@ -127,13 +97,13 @@ class TabGestion(ctk.CTkFrame):
             panel_izq, text="🗑️ Eliminar Seleccionado", height=32,
             fg_color=COLORS["danger"], text_color="#ffffff",
             font=ctk.CTkFont(size=12, weight="bold"),
-            command=lambda: pedir_contrasena(self._eliminar_mensajero)
+            command=lambda: pedir_contrasena(self, self._eliminar_mensajero)
         )
         self.btn_del_mz.pack(fill="x", padx=15, pady=(0, 15))
 
-        # ── Panel Derecho: Servicios y Liquidación ──
+        # ── Panel Central: Servicios y Liquidación ──
         panel_der = ctk.CTkFrame(contenedor, fg_color=COLORS["bg_card"], corner_radius=12)
-        panel_der.grid(row=0, column=2, sticky="nsew", padx=(8, 0), pady=0)
+        panel_der.grid(row=0, column=1, sticky="nsew", padx=(8, 0), pady=0)
 
         # Barra superior del panel derecho
         barra_sup = ctk.CTkFrame(panel_der, fg_color="transparent")
@@ -186,6 +156,24 @@ class TabGestion(ctk.CTkFrame):
         self.entry_base.bind("<FocusIn>", self._on_base_focus_in)
         self.entry_base.bind("<FocusOut>", self._on_base_focus_out)
 
+        # Sección Bono
+        self.check_bono = ctk.CTkCheckBox(
+            barra_acciones, text="¿Bono?", font=ctk.CTkFont(size=12, weight="bold"),
+            fg_color=COLORS["accent"], hover_color=COLORS["accent_hover"],
+            border_color=COLORS["border"], text_color=COLORS["text"],
+            width=80, checkbox_width=20, checkbox_height=20
+        )
+        self.check_bono.pack(side="left", padx=(10, 2))
+
+        self.entry_bono = ctk.CTkEntry(
+            barra_acciones, width=70, placeholder_text="$ Bono",
+            fg_color=COLORS["bg_card"], border_color=COLORS["border"],
+            text_color=COLORS["text"], corner_radius=6, height=28,
+            justify="center"
+        )
+        self.entry_bono.pack(side="left", padx=2)
+        self.entry_bono.insert(0, "0")
+
         # Botones de acción a la derecha
         self.btn_agregar = ctk.CTkButton(
             barra_acciones, text="Agregar servicio", width=160, height=32,
@@ -215,8 +203,16 @@ class TabGestion(ctk.CTkFrame):
             barra_inf, text="🗑️ Eliminar Servicio", height=38,
             fg_color=COLORS["danger"], hover_color="#c0392b",
             font=ctk.CTkFont(size=12, weight="bold"),
-            command=lambda: pedir_contrasena(self._eliminar_servicio)
+            command=lambda: pedir_contrasena(self, self._eliminar_servicio)
         ).pack(side="left", padx=(0, 10))
+
+        # Botón Alternar Bono
+        ctk.CTkButton(
+            barra_inf, text="🎁 Alternar Bono", height=38,
+            fg_color="#e67e22", hover_color="#d35400",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            command=self._on_alternar_bono_click
+        ).pack(side="left", padx=0)
 
         ctk.CTkButton(
             barra_inf, text="⚡ Ejecutar Liquidación", height=40, width=220,
@@ -235,22 +231,26 @@ class TabGestion(ctk.CTkFrame):
         
         self.tree_servicios = ttk.Treeview(
             self.tabla_frame,
-            columns=("id", "cliente", "valor", "descripcion", "fecha"),
+            columns=("id", "cliente", "valor_srv", "valor_bono", "descripcion", "fecha"),
             show="headings",
             style="Dark.Treeview",
             selectmode="extended"
         )
+        self.tree_servicios.bind("<Button-3>", self._show_context_menu_servicios)
+        self.tree_servicios.tag_configure("bono", background="#fff0f0", foreground=COLORS["danger"])
         self.tree_servicios.heading("id", text="ID")
         self.tree_servicios.heading("cliente", text="👤 Cliente")
-        self.tree_servicios.heading("valor", text="💰 Valor")
+        self.tree_servicios.heading("valor_srv", text="💰 Valor Serv.")
+        self.tree_servicios.heading("valor_bono", text="🎁 Bono")
         self.tree_servicios.heading("descripcion", text="📝 Notas / Descripción")
         self.tree_servicios.heading("fecha", text="🕒 Fecha / Hora")
 
         self.tree_servicios.column("id", width=40, anchor="center")
-        self.tree_servicios.column("cliente", width=140, anchor="w")
-        self.tree_servicios.column("valor", width=90, anchor="center")
-        self.tree_servicios.column("descripcion", width=180, anchor="w")
-        self.tree_servicios.column("fecha", width=150, anchor="center")
+        self.tree_servicios.column("cliente", width=120, anchor="w")
+        self.tree_servicios.column("valor_srv", width=85, anchor="center")
+        self.tree_servicios.column("valor_bono", width=85, anchor="center")
+        self.tree_servicios.column("descripcion", width=160, anchor="w")
+        self.tree_servicios.column("fecha", width=130, anchor="center")
         self.tree_servicios.tag_configure("par", background=COLORS["table_row_2"])
         self.tree_servicios.tag_configure("atrasado", foreground="#e74c3c") # Color rojo para servicios antiguos
 
@@ -261,9 +261,9 @@ class TabGestion(ctk.CTkFrame):
         self.tree_servicios.bind("<Double-1>", self._on_doble_clic_servicio)
 
 
-        # ── Panel Central: Turnero ──
+        # ── Panel Derecho: Turnero ──
         panel_turnero = ctk.CTkFrame(contenedor, fg_color=COLORS["bg_card"], corner_radius=12)
-        panel_turnero.grid(row=0, column=1, sticky="nsew", padx=(8, 0), pady=0)
+        panel_turnero.grid(row=0, column=2, sticky="nsew", padx=(8, 0), pady=0)
 
         header_turnero = ctk.CTkFrame(panel_turnero, fg_color="transparent")
         header_turnero.pack(fill="x", padx=15, pady=(15, 5))
@@ -346,16 +346,26 @@ class TabGestion(ctk.CTkFrame):
             tiene_pedidos = (m.get("servicios_pendientes", 0) > 0)
             color_status = COLORS["success"] if tiene_pedidos else COLORS["danger"]
 
-            # El color verde del primero en la cola siempre prevalece
+            # Lógica de colores: 
+            # - Verde si es el primero en cola
+            # - Azul si está seleccionado
+            # - Si es ambos, azul predomina en borde y verde en fondo
             es_primero_en_cola = (len(ids_en_cola) > 0 and mid == ids_en_cola[0])
+            
             if es_primero_en_cola:
-                bg_color_card = "#ebf9f1"
-                border_width = 2
-                border_color = COLORS["success"]
+                bg_color_card = "#ebf9f1" # Verde clarito
             else:
                 bg_color_card = COLORS["highlight"] if is_sel else COLORS["bg_card"]
-                border_width = 1 if is_sel else 0
-                border_color = COLORS["accent"] if is_sel else bg_color_card
+            
+            if is_sel:
+                border_width = 2
+                border_color = COLORS["accent"] # Azul
+            elif es_primero_en_cola:
+                border_width = 2
+                border_color = COLORS["success"] # Verde
+            else:
+                border_width = 0
+                border_color = bg_color_card
 
             if mid not in self._messenger_cards:
                 card = ctk.CTkFrame(self.lista_mensajeros, fg_color=bg_color_card, corner_radius=10, height=70, cursor="hand2", border_width=border_width, border_color=border_color)
@@ -411,31 +421,29 @@ class TabGestion(ctk.CTkFrame):
         self.lbl_mensajero_sel.configure(text=f"👤  {nombre}  —  📞 {telefono}")
         self.focus()
 
-        # Solo recargamos todo si el buscador tenía texto (porque la lista estaba filtrada)
-        busqueda_previa = self.entry_buscar.get().strip()
-        if busqueda_previa:
-            self.entry_buscar.delete(0, "end")
-            self._cargar_mensajeros() # Esto restaura la lista completa
-        else:
-            # Si no hay búsqueda, hacemos una actualización suave de colores sin pestañear
-            cola = db.obtener_cola_turnos()
-            ids_en_cola = [t["mensajero_id"] for t in cola]
-            for mid, (card, txt, ln, lt, ld, dot) in self._messenger_cards.items():
-                is_sel_card = (mid == id_)
-                es_primero_en_cola = (len(ids_en_cola) > 0 and mid == ids_en_cola[0])
-                if es_primero_en_cola:
-                    bg = "#ebf9f1"
-                    bw = 2
-                    bc = COLORS["success"]
-                else:
-                    bg = COLORS["highlight"] if is_sel_card else COLORS["bg_card"]
-                    bw = 1 if is_sel_card else 0
-                    bc = COLORS["accent"] if is_sel_card else bg
-                card.configure(fg_color=bg, border_width=bw, border_color=bc)
-                txt.configure(fg_color=bg)
-                ln.configure(fg_color=bg, font=ctk.CTkFont(size=18, weight="bold" if is_sel_card else "normal"))
-                lt.configure(fg_color=bg)
-                ld.configure(fg_color=bg)
+        # No recargamos toda la lista para evitar el "pestañeo" feo
+
+        # Solo actualizamos los colores de las tarjetas existentes
+        cola = db.obtener_cola_turnos()
+        ids_en_cola = [t["mensajero_id"] for t in cola]
+        
+        for mid, widgets in self._messenger_cards.items():
+            card, txt, ln, lt, ld, dot = widgets
+            is_sel_card = (mid == id_)
+            es_primero_en_cola = (len(ids_en_cola) > 0 and mid == ids_en_cola[0])
+            
+            # Recalcular colores
+            bg_color_card = "#ebf9f1" if es_primero_en_cola else (COLORS["highlight"] if is_sel_card else COLORS["bg_card"])
+            border_width = 2 if (is_sel_card or es_primero_en_cola) else 0
+            border_color = COLORS["accent"] if is_sel_card else (COLORS["success"] if es_primero_en_cola else bg_color_card)
+                
+            # Solo actualizar si el color o borde cambió (optimización)
+            if card.cget("fg_color") != bg_color_card or card.cget("border_width") != border_width:
+                card.configure(fg_color=bg_color_card, border_width=border_width, border_color=border_color)
+                txt.configure(fg_color=bg_color_card)
+                ln.configure(fg_color=bg_color_card, font=ctk.CTkFont(size=18, weight="bold" if is_sel_card else "normal"))
+                lt.configure(fg_color=bg_color_card)
+                ld.configure(fg_color=bg_color_card)
 
         self._cargar_servicios_pendientes()
 
@@ -467,68 +475,56 @@ class TabGestion(ctk.CTkFrame):
         self._cargar_mensajeros()
         
     def _cargar_cola(self):
+        # Limpiar UI anterior completamente
+        for widget in self.scroll_cola.winfo_children():
+            widget.destroy()
+        self._cola_cards = {}
+
         cola = db.obtener_cola_turnos()
-        ids_nuevos = [t["mensajero_id"] for t in cola]
-        ids_actuales = list(self._cola_cards.keys())
-
-        for mid in ids_actuales:
-            if mid not in ids_nuevos:
-                widgets = self._cola_cards.pop(mid)
-                widgets[0].destroy()
-
         if not cola:
-            for w in self.scroll_cola.winfo_children(): w.destroy()
-            self._cola_cards.clear()
-            ctk.CTkLabel(self.scroll_cola, text="No hay nadie en turno", font=ctk.CTkFont(size=12, slant="italic"), text_color=COLORS["text_muted"]).grid(row=0, column=0, pady=20, sticky="ew")
-            self.scroll_cola.grid_columnconfigure(0, weight=1)
+            ctk.CTkLabel(self.scroll_cola, text="No hay nadie en turno", font=ctk.CTkFont(size=12, slant="italic"), text_color=COLORS["text_muted"]).pack(pady=20)
             return
 
-        for w in self.scroll_cola.winfo_children():
-            if isinstance(w, ctk.CTkLabel) and "No hay" in w.cget("text"): w.destroy()
-
-        self.scroll_cola.grid_columnconfigure(0, weight=1)
         for i, t in enumerate(cola):
             mid = t["mensajero_id"]
             is_first = (i == 0)
             bg_color = "#ebf9f1" if is_first else COLORS["bg_input"]
 
-            if mid not in self._cola_cards:
-                card_kwargs = {"master": self.scroll_cola, "fg_color": bg_color, "corner_radius": 8, "height": 50}
-                if is_first:
-                    card_kwargs["border_width"] = 2
-                    card_kwargs["border_color"] = COLORS["success"]
-                card = ctk.CTkFrame(**card_kwargs)
-                card.grid(row=i, column=0, pady=3, padx=2, sticky="ew")
-                card.grid_propagate(False)
+            card_kwargs = {"master": self.scroll_cola, "fg_color": bg_color, "corner_radius": 8, "height": 50}
+            if is_first:
+                card_kwargs["border_width"] = 2
+                card_kwargs["border_color"] = COLORS["success"]
+            
+            card = ctk.CTkFrame(**card_kwargs)
+            card.pack(fill="x", pady=3, padx=5)
+            card.pack_propagate(False)
 
-                pos_lbl = ctk.CTkLabel(card, text=str(i + 1), font=ctk.CTkFont(size=16, weight="bold"), text_color=COLORS["success"] if is_first else COLORS["text_muted"], width=30)
-                pos_lbl.pack(side="left", padx=(5, 2))
+            pos_lbl = ctk.CTkLabel(card, text=str(i + 1), font=ctk.CTkFont(size=16, weight="bold"), 
+                                   text_color=COLORS["success"] if is_first else COLORS["text_muted"], width=35)
+            pos_lbl.pack(side="left", padx=(5, 2))
 
-                info_frame = ctk.CTkFrame(card, fg_color="transparent")
-                info_frame.pack(side="left", fill="both", expand=True, padx=5, pady=5)
+            # Pack button first to reserve space
+            btn_x = ctk.CTkButton(
+                card, text="❌", width=28, height=28, 
+                fg_color="#e74c3c", hover_color="#c0392b",
+                font=ctk.CTkFont(size=12, weight="bold"),
+                corner_radius=8,
+                command=lambda m=mid: self._quitar_turno(m)
+            )
+            btn_x.pack(side="right", padx=10)
 
-                lbl_n = ctk.CTkLabel(info_frame, text=t["nombre"], font=ctk.CTkFont(size=13, weight="bold"), text_color=COLORS["text"], anchor="w")
-                lbl_n.pack(fill="x")
+            info_frame = ctk.CTkFrame(card, fg_color="transparent")
+            info_frame.pack(side="left", fill="both", expand=True, padx=5, pady=5)
 
-                lbl_f = ctk.CTkLabel(info_frame, text=f"Llegó: {t['fecha_entrada'].split(' ')[1]}", font=ctk.CTkFont(size=10), text_color=COLORS["text_muted"], anchor="w")
-                lbl_f.pack(fill="x")
+            lbl_n = ctk.CTkLabel(info_frame, text=t["nombre"], font=ctk.CTkFont(size=13, weight="bold"), 
+                                 text_color=COLORS["text"], anchor="w")
+            lbl_n.pack(fill="x")
 
-                btns_frame = ctk.CTkFrame(card, fg_color="transparent")
-                btns_frame.pack(side="right", padx=5)
-
-                ctk.CTkButton(btns_frame, text="❌", width=25, height=25, fg_color="#e74c3c", hover_color="#c0392b", command=lambda mid=mid: self._quitar_turno(mid)).pack(side="right")
-                self._cola_cards[mid] = (card, pos_lbl, lbl_n, lbl_f)
-            else:
-                card, pos_lbl, lbl_n, lbl_f = self._cola_cards[mid]
-                card.grid(row=i, column=0, pady=3, padx=2, sticky="ew")
-                card.configure(fg_color=bg_color)
-                if is_first:
-                    card.configure(border_width=2, border_color=COLORS["success"])
-                else:
-                    card.configure(border_width=0)
-                pos_lbl.configure(text=str(i + 1), text_color=COLORS["success"] if is_first else COLORS["text_muted"])
-                lbl_n.configure(text=t["nombre"], text_color=COLORS["text"])
-                lbl_f.configure(text=f"Llegó: {t['fecha_entrada'].split(' ')[1]}", text_color=COLORS["text_muted"])
+            lbl_f = ctk.CTkLabel(info_frame, text=f"Llegó: {t['fecha_entrada'].split(' ')[1]}", 
+                                 font=ctk.CTkFont(size=10), text_color=COLORS["text_muted"], anchor="w")
+            lbl_f.pack(fill="x")
+            
+            self._cola_cards[mid] = (card, pos_lbl, lbl_n, lbl_f)
 
     def _procesar_id_turno(self, event=None):
         id_input = self.entry_turno_id.get().strip()
@@ -658,27 +654,38 @@ class TabGestion(ctk.CTkFrame):
                           icon="warning", option_1="OK")
             return
 
-        cliente_nombre = ""
-        descripcion = ""
+        try:
+            val_bono_input = self.entry_bono.get().strip().replace(".", "").replace(",", "").replace("$", "")
+            val_bono = float(val_bono_input) if val_bono_input else 0
+        except ValueError:
+            val_bono = 0
 
-        db.crear_servicio(self.mensajero_seleccionado["id"], valor, descripcion, cliente_nombre=cliente_nombre)
+        # Si el check está marcado pero no hay valor en entry_bono, usar el valor del servicio como bono
+        if self.check_bono.get() and val_bono == 0:
+            val_bono = valor
+            valor = 0 # Es un ajuste de bono (no cuenta como servicio)
+        
+        cliente_nombre = "N/A"
+        descripcion = "Ajuste de Bono" if self.check_bono.get() else ""
+        es_bono = 1 if (self.check_bono.get() or val_bono > 0) else 0
+
+        db.crear_servicio(self.mensajero_seleccionado["id"], valor, descripcion, 
+                          cliente_nombre=cliente_nombre, es_bono=es_bono, valor_bono=val_bono)
         
 
-        # Permitir asignar servicios aunque la cola esté vacía
-        siguiente = db.obtener_siguiente_en_turno()
-        if siguiente and siguiente["mensajero_id"] == self.mensajero_seleccionado["id"]:
+        # Si el mensajero asignado estaba en el turnero, lo quitamos
+        cola = db.obtener_cola_turnos()
+        if any(t["mensajero_id"] == self.mensajero_seleccionado["id"] for t in cola):
             db.quitar_de_turno(self.mensajero_seleccionado["id"])
-
-            # Actualizar la ventana de turnero si está abierta
-            if hasattr(self.app, 'v_turnero') and self.app.v_turnero and self.app.v_turnero.winfo_exists():
-                self.app.v_turnero.tab_turnero.reload_data()
-
-            # Auto-seleccionar al siguiente en turno para el próximo servicio
-            self.after(500, self._seleccionar_siguiente_en_turno)
+            # Recargar el panel del turnero que ahora está en la misma pestaña
+            self._cargar_cola()
 
         # Limpiar entradas
         self.entry_valor.delete(0, "end")
         self.entry_valor.insert(0, "5000")
+        self.entry_bono.delete(0, "end")
+        self.entry_bono.insert(0, "0")
+        self.check_bono.deselect()
         
         self._cargar_servicios_pendientes()
         self._actualizar_status_visual_mensajero(self.mensajero_seleccionado["id"])
@@ -705,17 +712,83 @@ class TabGestion(ctk.CTkFrame):
             if fecha_servicio != hoy:
                 tags.append("atrasado")
                 
+            is_bono = s.get("es_bono") == 1
+            val_srv = fmt_moneda(s["valor"])
+            val_bono = fmt_moneda(s.get("valor_bono", 0))
+            
             self.tree_servicios.insert("", "end", iid=str(s["id"]), values=(
                 s["id"],
                 s.get("cliente_nombre") or "",
-                fmt_moneda(s["valor"]),
+                val_srv,
+                val_bono,
                 s.get("descripcion") or "",
                 s["fecha"]
-            ), tags=tags)
+            ), tags=tags + (["bono"] if is_bono else []))
+
+    def _on_alternar_bono_click(self):
+        seleccion = self.tree_servicios.selection()
+        if not seleccion:
+            CTkMessagebox(title="⚠️ Sin selección", message="Selecciona un servicio para alternar su estado de bono.",
+                          icon="warning", option_1="OK")
+            return
+        
+        id_serv = int(seleccion[0])
+        servicios = db.obtener_servicios_pendientes(self.mensajero_seleccionado["id"])
+        srv = next((s for s in servicios if s["id"] == id_serv), None)
+        
+        if srv:
+            self._toggle_bono_servicio(srv)
 
     def _limpiar_tabla_servicios(self):
         for item in self.tree_servicios.get_children():
             self.tree_servicios.delete(item)
+
+    def _show_context_menu_servicios(self, event):
+        item = self.tree_servicios.identify_row(event.y)
+        if not item: return
+        
+        self.tree_servicios.selection_set(item)
+        
+        menu = tk.Menu(self, tearoff=0, bg=COLORS["bg_card"], fg=COLORS["text"], font=("Arial", 10))
+        
+        # Obtener estado actual
+        id_serv = int(item)
+        servicios = db.obtener_servicios_pendientes(self.mensajero_seleccionado["id"])
+        srv = next((s for s in servicios if s["id"] == id_serv), None)
+        
+        if srv:
+            label = "❌ Quitar de Bono" if srv.get("es_bono") == 1 else "🎁 Marcar como Bono"
+            menu.add_command(label=label, command=lambda: self._toggle_bono_servicio(srv))
+            menu.add_separator()
+        
+        menu.add_command(label="🗑️ Eliminar Servicio", command=lambda: pedir_contrasena(self, self._eliminar_servicio))
+        
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    def _toggle_bono_servicio(self, srv):
+        nuevo_estado = 0 if srv.get("es_bono") == 1 else 1
+        nueva_desc = "Ajuste de Bono" if nuevo_estado == 1 else ""
+        
+        # Si cambiamos a bono, el valor del servicio pasa a ser valor de bono
+        # Si quitamos el bono, el valor de bono pasa a ser valor de servicio
+        if nuevo_estado == 1:
+            nuevo_valor = 0
+            nuevo_valor_bono = srv["valor"] if srv["valor"] > 0 else srv.get("valor_bono", 0)
+        else:
+            nuevo_valor = srv.get("valor_bono", 0) if srv.get("valor_bono", 0) > 0 else srv["valor"]
+            nuevo_valor_bono = 0
+
+        db.actualizar_servicio_completo(
+            srv["id"], nuevo_valor, nueva_desc, 
+            cliente_id=srv.get("cliente_id"), 
+            cliente_nombre=srv.get("cliente_nombre"),
+            es_bono=nuevo_estado,
+            valor_bono=nuevo_valor_bono
+        )
+        self._cargar_servicios_pendientes()
 
     def _eliminar_servicio(self):
         seleccion = self.tree_servicios.selection()
@@ -759,8 +832,8 @@ class TabGestion(ctk.CTkFrame):
         item = self.tree_servicios.identify_row(event.y)
         if not item: return
         
-        # Columnas editables: Cliente (#2), Valor (#3), Descripción (#4)
-        if columna not in ("#2", "#3", "#4"): return
+        # Columnas editables: Cliente (#2), Valor (#3), Bono (#4), Descripción (#5)
+        if columna not in ("#2", "#3", "#4", "#5"): return
 
         valores = self.tree_servicios.item(item, "values")
         bbox = self.tree_servicios.bbox(item, columna)
@@ -770,10 +843,13 @@ class TabGestion(ctk.CTkFrame):
             valor_actual = valores[1] # Cliente
             justify = "left"
         elif columna == "#3":
-            valor_actual = valores[2].replace("$", "").replace(".", "") # Valor
+            valor_actual = valores[2].replace("$", "").replace(".", "").replace(",", "") # Valor Serv
+            justify = "center"
+        elif columna == "#4":
+            valor_actual = valores[3].replace("$", "").replace(".", "").replace(",", "") # Bono
             justify = "center"
         else:
-            valor_actual = valores[3] # Descripción
+            valor_actual = valores[4] # Descripción
             justify = "left"
 
         entry = ctk.CTkEntry(
@@ -811,30 +887,40 @@ class TabGestion(ctk.CTkFrame):
         
         id_serv = self._edit_id
         
-        # Obtener valores actuales del tree para lo que no se está editando
-        # valores index: 0:id, 1:cliente, 2:valor, 3:desc, 4:fecha
+        # Obtener valores actuales del tree
+        # valores index: 0:id, 1:cliente, 2:valor_srv, 3:valor_bono, 4:desc, 5:fecha
         cliente = valores[1]
         try:
-            valor = float(valores[2].replace("$", "").replace(".", ""))
+            valor = float(valores[2].replace("$", "").replace(".", "").replace(",", ""))
         except:
-            valor = 5000
-        descripcion = valores[3]
+            valor = 0
+        try:
+            val_bono = float(valores[3].replace("$", "").replace(".", "").replace(",", ""))
+        except:
+            val_bono = 0
+        descripcion = valores[4]
 
         nuevo_input = self._edit_widget.get().strip()
 
         if self._edit_col == "#2": # Cliente
             cliente = nuevo_input
-        elif self._edit_col == "#3": # Valor
+        elif self._edit_col == "#3": # Valor Serv
             try:
                 valor = float(nuevo_input.replace(".", "").replace(",", ""))
             except ValueError:
-                CTkMessagebox(title="⚠️ Error", message="Valor numérico inválido.", icon="warning")
-                self._cerrar_edicion_inline()
-                return
-        elif self._edit_col == "#4": # Descripción
+                valor = 0
+        elif self._edit_col == "#4": # Bono
+            try:
+                val_bono = float(nuevo_input.replace(".", "").replace(",", ""))
+            except ValueError:
+                val_bono = 0
+        elif self._edit_col == "#5": # Descripción
             descripcion = nuevo_input
 
-        db.actualizar_servicio_completo(id_serv, valor, descripcion, cliente_nombre=cliente)
+        # Si hay bono, marcar es_bono=1
+        es_bono = 1 if val_bono > 0 else 0
+
+        db.actualizar_servicio_completo(id_serv, valor, descripcion, cliente_nombre=cliente, es_bono=es_bono, valor_bono=val_bono)
         
         self._cerrar_edicion_inline()
         self._cargar_servicios_pendientes()
@@ -869,20 +955,31 @@ class TabGestion(ctk.CTkFrame):
             val_base = 0
 
         subtotal = sum(s["valor"] for s in pendientes)
-        comision = subtotal * 0.20
-        # Aseo: 1000 por cada día único (YYYY-MM-DD)
+        
+        # Obtener porcentaje dinámico
+        porcentaje = db.get_porcentaje_empresa() / 100.0
+        comision = subtotal * porcentaje
+        
+        # Calcular bonos usando la nueva columna valor_bono
+        total_bonos = sum(s.get("valor_bono", 0) for s in pendientes)
+        
+        # Aseo: Valor dinámico por cada día único (YYYY-MM-DD)
+        val_aseo_unit = db.get_valor_aseo()
         dias_unicos = set(s["fecha"].split(" ")[0] for s in pendientes)
-        aseo = len(dias_unicos) * 1000
-        ganancia_neta = subtotal - comision - aseo
+        aseo = len(dias_unicos) * val_aseo_unit
+        
+        # El pago final al mensajero es el subtotal menos la comisión y el aseo, MÁS los bonos
+        ganancia_neta = subtotal - comision - aseo + total_bonos
 
         datos_liquidacion = {
             "mensajero": self.mensajero_seleccionado['nombre'],
-            "cant_servicios": len(pendientes),
+            "cant_servicios": len([s for s in pendientes if s["valor"] > 0]),
             "subtotal": subtotal,
             "comision": comision,
             "base": val_base,
             "pago_final": ganancia_neta,
-            "descuento_aseo": aseo
+            "descuento_aseo": aseo,
+            "total_bonos": total_bonos
         }
 
         def confirmar_final():

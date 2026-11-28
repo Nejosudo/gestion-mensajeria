@@ -1,0 +1,22 @@
+.venv/
+venv/
+build/
+dist/
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite3
+tests/
+docs/
+specs/
+ui/
+app.py
+app.spec
+Gestión Mensajería.spec
+check_db.py
+.env
+.env.local
+.env.*.local
+.git/

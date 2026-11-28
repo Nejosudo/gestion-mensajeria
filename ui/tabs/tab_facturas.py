@@ -64,46 +64,53 @@ class TabFacturas(ctk.CTkFrame):
         self.lbl_desde = ctk.CTkLabel(self.cal_container, text="Desde:", font=ctk.CTkFont(size=12, weight="bold"), text_color=COLORS["text_muted"])
         self.lbl_desde.pack(side="left", padx=(5, 5))
         
-        self.frame_desde = ctk.CTkFrame(self.cal_container, fg_color=COLORS["bg_input"], border_color=COLORS["border"], border_width=2, corner_radius=10, height=36)
-        self.frame_desde.pack(side="left", padx=2)
-        self.frame_desde.pack_propagate(False)
+        self.frame_desde = ctk.CTkFrame(self.cal_container, fg_color=COLORS["bg_input"], border_color=COLORS["border"], border_width=1, corner_radius=8)
+        self.frame_desde.pack(side="left", padx=2, pady=5)
 
         self.cal_desde = DateEntry(
             self.frame_desde, width=12, background=COLORS["accent"],
-            foreground=COLORS["text"], borderwidth=0, date_pattern='yyyy-mm-dd',
-            locale='es_ES', font=("Segoe UI", 10),
+            foreground='white', borderwidth=0, date_pattern='yyyy-mm-dd',
+            font=("Segoe UI", 10), locale='es_ES',
             headersbackground=COLORS["accent"], headersforeground='white',
             selectbackground=COLORS["accent"], selectforeground='white',
             normalbackground=COLORS["bg_input"], normalforeground=COLORS["text"],
             weekendbackground=COLORS["bg_card"], weekendforeground=COLORS["text"],
             othermonthbackground=COLORS["table_row_2"], othermonthforeground=COLORS["text_muted"],
-            relief="flat"
+            relief="flat", cursor="hand2", state="readonly",
+            showweeknumbers=False
         )
-        self.cal_desde.pack(padx=10, pady=0, fill="y", expand=True)
+        self.cal_desde.pack(padx=8, pady=5, fill="both", expand=True)
         
         # --- Estilo para calendario "Hasta" ---
         self.lbl_hasta = ctk.CTkLabel(self.cal_container, text="Hasta:", font=ctk.CTkFont(size=12, weight="bold"), text_color=COLORS["text_muted"])
         self.lbl_hasta.pack(side="left", padx=(10, 5))
         
-        self.frame_hasta = ctk.CTkFrame(self.cal_container, fg_color=COLORS["bg_input"], border_color=COLORS["border"], border_width=2, corner_radius=10, height=36)
-        self.frame_hasta.pack(side="left", padx=2)
-        self.frame_hasta.pack_propagate(False)
+        self.frame_hasta = ctk.CTkFrame(self.cal_container, fg_color=COLORS["bg_input"], border_color=COLORS["border"], border_width=1, corner_radius=8)
+        self.frame_hasta.pack(side="left", padx=2, pady=5)
 
         self.cal_hasta = DateEntry(
             self.frame_hasta, width=12, background=COLORS["accent"],
-            foreground=COLORS["text"], borderwidth=0, date_pattern='yyyy-mm-dd',
-            locale='es_ES', font=("Segoe UI", 10),
+            foreground='white', borderwidth=0, date_pattern='yyyy-mm-dd',
+            font=("Segoe UI", 10), locale='es_ES',
             headersbackground=COLORS["accent"], headersforeground='white',
             selectbackground=COLORS["accent"], selectforeground='white',
             normalbackground=COLORS["bg_input"], normalforeground=COLORS["text"],
             weekendbackground=COLORS["bg_card"], weekendforeground=COLORS["text"],
             othermonthbackground=COLORS["table_row_2"], othermonthforeground=COLORS["text_muted"],
-            relief="flat"
+            relief="flat", cursor="hand2", state="readonly",
+            showweeknumbers=False
         )
-        self.cal_hasta.pack(padx=10, pady=0, fill="both", expand=True)
-        
-        self.cal_desde.bind("<<DateEntrySelected>>", lambda e: self._on_date_changed())
-        self.cal_hasta.bind("<<DateEntrySelected>>", lambda e: self._on_date_changed())
+        self.cal_hasta.pack(padx=8, pady=5, fill="both", expand=True)
+
+        # Botón para aplicar el filtro de fecha
+        self.btn_filtrar_fecha = ctk.CTkButton(
+            self.cal_container, text="🔍", width=40, height=36,
+            fg_color=COLORS["accent"], hover_color=COLORS["accent_hover"],
+            font=ctk.CTkFont(size=14, weight="bold"), corner_radius=8,
+            command=self._cargar_liquidaciones
+        )
+        self.btn_filtrar_fecha.pack(side="left", padx=5)
+        CTkToolTip(self.btn_filtrar_fecha, "Aplicar filtro de fechas seleccionado")
 
         # Buscador por mensajero
         search_frame = ctk.CTkFrame(filtros_frame, fg_color=COLORS["bg_input"], corner_radius=8, height=34)
@@ -125,17 +132,18 @@ class TabFacturas(ctk.CTkFrame):
 
         self.tree_liquidaciones = ttk.Treeview(
             tabla_liq_frame,
-            columns=("id", "mensajero", "fecha", "subtotal", "comision", "aseo", "base", "neto", "empresa", "num_servicios"),
+            columns=("id", "mensajero", "fecha", "subtotal", "comision", "aseo", "bonos", "base", "neto", "empresa", "num_servicios"),
             show="headings",
             style="Dark.Treeview",
             selectmode="browse"
         )
         for col, texto, ancho in [
             ("id", "ID", 40), ("mensajero", "Mensajero", 130),
-            ("fecha", "Fecha", 150), ("subtotal", "Subtotal", 100),
-            ("comision", "Comisión", 90), ("aseo", "Aseo", 60),
-            ("base", "Base", 90), ("neto", "Neto Mens.", 110), 
-            ("empresa", "Ganancia Emp.", 120), ("num_servicios", "N° Servicios", 120)
+            ("fecha", "Fecha", 140), ("subtotal", "Subtotal", 90),
+            ("comision", "Comisión", 80), ("aseo", "Aseo", 60),
+            ("bonos", "Bonos", 80),
+            ("base", "Base", 80), ("neto", "Neto Mens.", 100), 
+            ("empresa", "Ganancia Emp.", 110), ("num_servicios", "N° Servicios", 100)
         ]:
             self.tree_liquidaciones.heading(col, text=texto)
             self.tree_liquidaciones.column(col, width=ancho, anchor="center")
@@ -205,9 +213,10 @@ class TabFacturas(ctk.CTkFrame):
             "Subtotal": valores[3],
             "Comisión": valores[4],
             "Aseo": valores[5],
-            "Base": valores[6],
-            "Neto Mens.": valores[7],
-            "Ganancia Emp.": valores[8]
+            "Bono": valores[6],
+            "Base": valores[7],
+            "Neto Mens.": valores[8],
+            "Ganancia Emp.": valores[9]
         }
         # Obtener servicios asociados a la liquidación
         try:
@@ -272,17 +281,24 @@ class TabFacturas(ctk.CTkFrame):
         f_superior = ctk.CTkFrame(main_frame, fg_color="#f8f9fa", corner_radius=12)
         f_superior.pack(fill="x", pady=10)
 
-        # Servicios realizados
+        # Servicios realizados (Solo los que tienen valor > 0)
+        cant_reales = len([s for s in servicios if s.get("valor", 0) > 0])
         f_srv = ctk.CTkFrame(f_superior, fg_color="transparent")
         f_srv.pack(fill="x", padx=15, pady=(15, 8))
         ctk.CTkLabel(f_srv, text="📦  Servicios liquidados", font=ctk.CTkFont(size=13), text_color=COLORS["text_muted"]).pack(side="left")
-        ctk.CTkLabel(f_srv, text=str(len(servicios)), font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["text"]).pack(side="right")
+        ctk.CTkLabel(f_srv, text=str(cant_reales), font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["text"]).pack(side="right")
 
         # Subtotal generado
         f_sub = ctk.CTkFrame(f_superior, fg_color="transparent")
         f_sub.pack(fill="x", padx=15, pady=8)
         ctk.CTkLabel(f_sub, text="💰  Subtotal generado", font=ctk.CTkFont(size=13), text_color=COLORS["text_muted"]).pack(side="left")
         ctk.CTkLabel(f_sub, text=datos['Subtotal'], font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["text"]).pack(side="right")
+
+        # Bonos (Si existen)
+        f_bono = ctk.CTkFrame(f_superior, fg_color="transparent")
+        f_bono.pack(fill="x", padx=15, pady=8)
+        ctk.CTkLabel(f_bono, text="🎁  Bonos / Ajustes", font=ctk.CTkFont(size=13), text_color=COLORS["text_muted"]).pack(side="left")
+        ctk.CTkLabel(f_bono, text=f"- {datos['Bono']}", font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["warning"]).pack(side="right")
 
         # Pago a Mensajero (Rojo y Negativo)
         f_pago = ctk.CTkFrame(f_superior, fg_color="transparent")
@@ -362,7 +378,7 @@ class TabFacturas(ctk.CTkFrame):
 
         for i, liq in enumerate(liquidaciones):
             tags = ("par",) if i % 2 == 1 else ()
-            ganancia_empresa = liq["comision_empresa"] + liq["descuento_aseo"]
+            ganancia_empresa = liq["comision_empresa"] + liq["descuento_aseo"] - liq.get("total_bonos", 0)
             num_servicios = liq.get("num_servicios", 0)
             self.tree_liquidaciones.insert("", "end", values=(
                 liq["id"],
@@ -371,6 +387,7 @@ class TabFacturas(ctk.CTkFrame):
                 fmt_moneda(liq["subtotal_servicios"]),
                 fmt_moneda(liq["comision_empresa"]),
                 fmt_moneda(liq["descuento_aseo"]),
+                fmt_moneda(liq.get("total_bonos", 0)),
                 fmt_moneda(liq.get("base_prestada", 0)),
                 fmt_moneda(liq["neto_mensajero"]),
                 fmt_moneda(ganancia_empresa),
@@ -380,13 +397,14 @@ class TabFacturas(ctk.CTkFrame):
             total_comision += liq["comision_empresa"]
 
         total_aseo = sum(l["descuento_aseo"] for l in liquidaciones)
-        total_empresa = total_comision + total_aseo
+        total_bonos = sum(l.get("total_bonos", 0) for l in liquidaciones)
+        total_empresa = total_comision + total_aseo - total_bonos
 
         if liquidaciones:
             self.lbl_resumen.configure(
                 text=f"📊  {len(liquidaciones)} liquidaciones  |  "
                      f"💰 Total Neto: {fmt_moneda(total_neto)}  |  "
-                     f"🏢 Total Comisiones: {fmt_moneda(total_comision)}",
+                     f"🏢 Total Empresa: {fmt_moneda(total_empresa)}",
                 text_color=COLORS["accent"]
             )
         else:
@@ -657,7 +675,8 @@ class TabFacturas(ctk.CTkFrame):
         entry_pass.focus_set()
 
         def verificar(event=None):
-            if entry_pass.get() == db.get_app_password("operativa"):
+            pw_target = db.get_app_password("tab_facturas")
+            if not pw_target or entry_pass.get() == pw_target:
                 modal.destroy()
                 callback()
             else:

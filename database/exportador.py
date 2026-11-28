@@ -3,6 +3,7 @@ from datetime import datetime
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+from database.database import get_now_colombia
 
 
 def formatear_moneda(valor: float) -> str:
@@ -46,7 +47,7 @@ def exportar_liquidaciones(datos: list[dict], ruta_destino: str | None = None) -
 
     ws.merge_cells("A2:L2")
     fecha_cell = ws["A2"]
-    fecha_cell.value = f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}"
+    fecha_cell.value = f"Generado: {get_now_colombia().strftime('%Y-%m-%d %H:%M')}"
     fecha_cell.font = Font(name="Calibri", italic=True, size=9, color="666666")
     fecha_cell.alignment = Alignment(horizontal="center")
 
@@ -65,7 +66,8 @@ def exportar_liquidaciones(datos: list[dict], ruta_destino: str | None = None) -
     for row_num, liq in enumerate(datos, 5):
         comision = liq.get("comision_empresa", 0)
         aseo = liq.get("descuento_aseo", 0)
-        ganancia_empresa = comision + aseo
+        bonos = liq.get("total_bonos", 0)
+        ganancia_empresa = comision + aseo - bonos
         servicios_liq = db.obtener_servicios_por_liquidacion(liq["id"])
         desc_list = []
         for s in servicios_liq:
@@ -77,11 +79,12 @@ def exportar_liquidaciones(datos: list[dict], ruta_destino: str | None = None) -
                 desc_list.append(cliente or desc)
         descripciones = " | ".join(desc_list)
 
+        fecha_militar = str(liq.get("fecha", "")).replace("T", " ")[:16]
         valores = [
             liq.get("id", ""),
             liq.get("mensajero_nombre", ""),
             liq.get("mensajero_telefono", ""),
-            liq.get("fecha", ""),
+            fecha_militar,
             liq.get("num_servicios", 0),
             formatear_moneda(liq.get("subtotal_servicios", 0)),
             formatear_moneda(comision),
@@ -186,7 +189,7 @@ def exportar_servicios_pendientes(ruta_destino: str | None = None) -> str:
         ws.merge_cells("A2:F2")
         ws["A2"].value = (
             f"Tel: {mensajero['telefono']}   |   "
-            f"Exportado: {datetime.now().strftime('%d/%m/%Y %H:%M')}   |   "
+            f"Exportado: {get_now_colombia().strftime('%Y-%m-%d %H:%M')}   |   "
             f"Total servicios: {len(pendientes)}"
         )
         ws["A2"].font = sub_font
@@ -210,14 +213,15 @@ def exportar_servicios_pendientes(ruta_destino: str | None = None) -> str:
         ws.row_dimensions[4].height = 22
 
         # Datos
-        hoy = datetime.now().date()
+        hoy = get_now_colombia().date()
         total_valor = 0.0
         for i, s in enumerate(pendientes, 5):
+            clean_fecha = str(s.get("fecha", "")).replace("T", " ")
             try:
-                fecha_dt = datetime.strptime(s["fecha"], "%Y-%m-%d %H:%M:%S")
+                fecha_dt = datetime.strptime(clean_fecha[:19], "%Y-%m-%d %H:%M:%S")
                 dias_pend = (hoy - fecha_dt.date()).days
             except Exception:
-                fecha_dt = s["fecha"]
+                fecha_dt = clean_fecha
                 dias_pend = "?"
 
             total_valor += s.get("valor", 0)
@@ -231,7 +235,7 @@ def exportar_servicios_pendientes(ruta_destino: str | None = None) -> str:
                 s.get("id", ""),
                 formatear_moneda(s.get("valor", 0)),
                 txt_desc,
-                s["fecha"],
+                clean_fecha[:16],
                 formatear_moneda(mensajero.get("base_actual", 0)) if i == 5 else "",
                 dias_pend,
             ]
@@ -266,7 +270,7 @@ def exportar_servicios_pendientes(ruta_destino: str | None = None) -> str:
     ws_resumen.row_dimensions[1].height = 30
 
     ws_resumen.merge_cells("A2:H2")
-    ws_resumen["A2"].value = f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}   |   Total servicios: {len(todos_los_servicios)}"
+    ws_resumen["A2"].value = f"Generado: {get_now_colombia().strftime('%Y-%m-%d %H:%M')}   |   Total servicios: {len(todos_los_servicios)}"
     ws_resumen["A2"].font = sub_font
     ws_resumen["A2"].alignment = Alignment(horizontal="center")
 
@@ -285,11 +289,12 @@ def exportar_servicios_pendientes(ruta_destino: str | None = None) -> str:
         cell.border = border
     ws_resumen.row_dimensions[4].height = 22
 
-    hoy = datetime.now().date()
+    hoy = get_now_colombia().date()
     total_general = 0.0
     for i, s in enumerate(todos_los_servicios, 5):
+        clean_fecha = str(s.get("fecha", "")).replace("T", " ")
         try:
-            fecha_dt = datetime.strptime(s["fecha"], "%Y-%m-%d %H:%M:%S")
+            fecha_dt = datetime.strptime(clean_fecha[:19], "%Y-%m-%d %H:%M:%S")
             dias_pend = (hoy - fecha_dt.date()).days
         except Exception:
             dias_pend = "?"
@@ -307,7 +312,7 @@ def exportar_servicios_pendientes(ruta_destino: str | None = None) -> str:
             s.get("mensajero_telefono", ""),
             formatear_moneda(s.get("valor", 0)),
             txt_desc,
-            s["fecha"],
+            clean_fecha[:16],
             dias_pend,
             "",
         ]

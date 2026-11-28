@@ -14,6 +14,7 @@ mb_dir = os.path.dirname(CTkMessagebox.__file__)
 datas = [
     (os.path.join(ctk_dir, 'assets'), 'customtkinter/assets'),
     (os.path.join(mb_dir, 'icons'), 'CTkMessagebox/icons'),
+    ('imagenes', 'imagenes'),
 ]
 
 # Si el proyecto necesita otros archivos específicos (imágenes locales, etc), se agregarían aquí:
@@ -37,8 +38,10 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
+    a.binaries,
+    a.datas,
     [],
-    exclude_binaries=True,
+    exclude_binaries=False,
     name='GestionMensajeria',
     debug=False,
     bootloader_ignore_signals=False,
@@ -50,13 +53,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-)
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.datas,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    name='GestionMensajeria',
+    # icon removido para usar el por defecto
 )

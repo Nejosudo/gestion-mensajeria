@@ -85,17 +85,26 @@ class VentanaResumen(ctk.CTkToplevel):
         ctk.CTkFrame(cuerpo, height=1, fg_color=COLORS["border"]).pack(fill="x", pady=20)
 
         # --- SECCIÓN INFERIOR ---
-        # Ganancia Empresa
-        f_ganancia = ctk.CTkFrame(cuerpo, fg_color="transparent")
-        f_ganancia.pack(fill="x", pady=6)
-        ctk.CTkLabel(f_ganancia, text="🏢  GANANCIA EMPRESA:", font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["text"]).pack(side="left")
-        ctk.CTkLabel(f_ganancia, text=fmt_moneda(datos['comision']), font=ctk.CTkFont(size=18, weight="bold"), text_color=COLORS["success"]).pack(side="right")
+        # Ganancia Empresa Real
+        total_bonos = datos.get('total_bonos', 0)
+        ganancia_real = datos['comision'] + datos['descuento_aseo'] - total_bonos
 
-        # Aseo
-        f_aseo = ctk.CTkFrame(cuerpo, fg_color="transparent")
-        f_aseo.pack(fill="x", pady=6)
-        ctk.CTkLabel(f_aseo, text="🖌️  ASEO:", font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["text"]).pack(side="left")
-        ctk.CTkLabel(f_aseo, text=fmt_moneda(datos['descuento_aseo']), font=ctk.CTkFont(size=18, weight="bold"), text_color=COLORS["success"]).pack(side="right")
+        f_ganancia = ctk.CTkFrame(cuerpo, fg_color="transparent")
+        f_ganancia.pack(fill="x", pady=4)
+        ctk.CTkLabel(f_ganancia, text="🏢  GANANCIA EMPRESA:", font=ctk.CTkFont(size=14, weight="bold"), text_color=COLORS["text"]).pack(side="left")
+        ctk.CTkLabel(f_ganancia, text=fmt_moneda(ganancia_real), font=ctk.CTkFont(size=18, weight="bold"), text_color=COLORS["success"]).pack(side="right")
+
+        # Detalle de la ganancia
+        f_det = ctk.CTkFrame(cuerpo, fg_color="transparent")
+        f_det.pack(fill="x", pady=(0, 10))
+        det_text = f"(Comisión: {fmt_moneda(datos['comision'])} + Aseo: {fmt_moneda(datos['descuento_aseo'])})"
+        if total_bonos > 0:
+            det_text = f"(Comisión: {fmt_moneda(datos['comision'])} + Aseo: {fmt_moneda(datos['descuento_aseo'])} - Bonos: {fmt_moneda(total_bonos)})"
+        
+        ctk.CTkLabel(f_det, text=det_text, font=ctk.CTkFont(size=10), text_color=COLORS["text_muted"]).pack(side="right")
+
+        # Separador
+        ctk.CTkFrame(cuerpo, height=1, fg_color=COLORS["border"]).pack(fill="x", pady=10)
 
         # Base a Devolver
         f_base = ctk.CTkFrame(cuerpo, fg_color="transparent")
@@ -105,19 +114,20 @@ class VentanaResumen(ctk.CTkToplevel):
 
         # Botones de acción
         btns = ctk.CTkFrame(self, fg_color="transparent")
-        btns.pack(fill="x", side="bottom", padx=30, pady=25)
+        btns.pack(fill="x", side="bottom", padx=30, pady=(10, 30))
 
-        ctk.CTkButton(
-            btns, text="Cancelar", height=42, corner_radius=10,
-            fg_color="transparent", border_width=1, border_color=COLORS["border"],
-            text_color=COLORS["text_muted"], hover_color="#f8f9fa",
+        self.btn_cancelar = ctk.CTkButton(
+            btns, text="Cancelar", height=45, corner_radius=8,
+            fg_color="#ecf0f1", text_color="#2c3e50", hover_color="#dcdde1",
+            font=ctk.CTkFont(size=14, weight="bold"),
             command=self.destroy
-        ).pack(side="left", fill="x", expand=True, padx=(0, 10))
+        )
+        self.btn_cancelar.pack(side="left", padx=(0, 10), fill="x", expand=True)
 
         self._btn_confirmar = ctk.CTkButton(
-            btns, text="Confirmar y Liquidar", height=42, corner_radius=10,
+            btns, text="Confirmar y Liquidar", height=45, corner_radius=8,
             fg_color=COLORS["accent"], hover_color=COLORS["accent_hover"],
-            text_color="#ffffff", font=ctk.CTkFont(size=13, weight="bold"),
+            text_color="#ffffff", font=ctk.CTkFont(size=14, weight="bold"),
             command=self._confirmar
         )
         self._btn_confirmar.pack(side="left", fill="x", expand=True)
@@ -401,3 +411,49 @@ class FormularioCliente(ctk.CTkToplevel):
             
         self.callback(nombre, direccion, telefono, self.cliente["id"] if self.cliente else None)
         self.destroy()
+
+def pedir_contrasena(parent, callback, tipo="tab_gestion"):
+    """
+    Pide una contraseña antes de ejecutar un callback.
+    tipo: 'tab_gestion', 'operativa', 'tab_clientes', etc.
+    """
+    import database.database as db
+    pw_target = db.get_app_password(tipo)
+    if not pw_target:
+        callback()
+        return
+
+    dialog = ctk.CTkToplevel(parent)
+    dialog.title("Contraseña requerida")
+    dialog.geometry("320x200")
+    dialog.resizable(False, False)
+    dialog.transient(parent)
+    
+    # Centrar
+    dialog.update()
+    x = parent.winfo_x() + (parent.winfo_width() // 2) - (320 // 2)
+    y = parent.winfo_y() + (parent.winfo_height() // 2) - (200 // 2)
+    dialog.geometry(f"320x200+{x}+{y}")
+    
+    dialog.lift()
+    dialog.focus_force()
+    dialog.after(100, dialog.grab_set)
+
+    ctk.CTkLabel(dialog, text="🔒 Seguridad", font=ctk.CTkFont(size=16, weight="bold"), text_color=COLORS["accent"]).pack(pady=(15, 5))
+    ctk.CTkLabel(dialog, text="Ingrese la contraseña para continuar:", font=ctk.CTkFont(size=12)).pack(pady=(0, 10))
+    
+    entry = ctk.CTkEntry(dialog, show="*", width=200, height=35, justify="center")
+    entry.pack(pady=5)
+    entry.focus()
+
+    def check(event=None):
+        if entry.get() == pw_target:
+            dialog.grab_release()
+            dialog.destroy()
+            callback()
+        else:
+            CTkMessagebox(title="Error", message="Contraseña incorrecta", icon="cancel")
+            entry.delete(0, "end")
+
+    entry.bind("<Return>", check)
+    ctk.CTkButton(dialog, text="Validar", command=check, height=35, fg_color=COLORS["accent"]).pack(pady=10)

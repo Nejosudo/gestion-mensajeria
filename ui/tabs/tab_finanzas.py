@@ -73,40 +73,47 @@ class TabFinanzas(ctk.CTkFrame):
 
         self.cal_desde = DateEntry(
             self.frame_desde, width=12, background=COLORS["accent"],
-            foreground=COLORS["text"], borderwidth=0, date_pattern='yyyy-mm-dd',
+            foreground='white', borderwidth=0, date_pattern='yyyy-mm-dd',
             locale='es_ES', font=("Segoe UI", 10),
             headersbackground=COLORS["accent"], headersforeground='white',
             selectbackground=COLORS["accent"], selectforeground='white',
             normalbackground=COLORS["bg_input"], normalforeground=COLORS["text"],
             weekendbackground=COLORS["bg_card"], weekendforeground=COLORS["text"],
             othermonthbackground=COLORS["table_row_2"], othermonthforeground=COLORS["text_muted"],
-            relief="flat"
+            relief="flat", cursor="hand2", state="readonly", showweeknumbers=False
         )
-        self.cal_desde.pack(padx=10, pady=0, fill="y", expand=True)
+        self.cal_desde.pack(padx=8, pady=0, fill="y", expand=True)
         
         # --- Estilo para calendario "Hasta" ---
         self.lbl_hasta = ctk.CTkLabel(self.cal_container, text="Hasta:", font=ctk.CTkFont(size=12, weight="bold"), text_color=COLORS["text_muted"])
         self.lbl_hasta.pack(side="left", padx=(10, 5))
         
-        self.frame_hasta = ctk.CTkFrame(self.cal_container, fg_color=COLORS["bg_input"], border_color=COLORS["border"], border_width=2, corner_radius=10, height=36)
+        self.frame_hasta = ctk.CTkFrame(self.cal_container, fg_color=COLORS["bg_input"], border_color=COLORS["border"], border_width=1, corner_radius=8, height=36)
         self.frame_hasta.pack(side="left", padx=2)
         self.frame_hasta.pack_propagate(False)
 
         self.cal_hasta = DateEntry(
             self.frame_hasta, width=12, background=COLORS["accent"],
-            foreground=COLORS["text"], borderwidth=0, date_pattern='yyyy-mm-dd',
+            foreground='white', borderwidth=0, date_pattern='yyyy-mm-dd',
             locale='es_ES', font=("Segoe UI", 10),
             headersbackground=COLORS["accent"], headersforeground='white',
             selectbackground=COLORS["accent"], selectforeground='white',
             normalbackground=COLORS["bg_input"], normalforeground=COLORS["text"],
             weekendbackground=COLORS["bg_card"], weekendforeground=COLORS["text"],
             othermonthbackground=COLORS["table_row_2"], othermonthforeground=COLORS["text_muted"],
-            relief="flat"
+            relief="flat", cursor="hand2", state="readonly", showweeknumbers=False
         )
-        self.cal_hasta.pack(padx=10, pady=0, fill="both", expand=True)
-        
-        self.cal_desde.bind("<<DateEntrySelected>>", lambda e: self._on_date_changed())
-        self.cal_hasta.bind("<<DateEntrySelected>>", lambda e: self._on_date_changed())
+        self.cal_hasta.pack(padx=8, pady=0, fill="both", expand=True)
+
+        # Botón para aplicar el filtro de fecha
+        self.btn_filtrar_fecha = ctk.CTkButton(
+            self.cal_container, text="🔍", width=40, height=36,
+            fg_color=COLORS["accent"], hover_color=COLORS["accent_hover"],
+            font=ctk.CTkFont(size=14, weight="bold"), corner_radius=8,
+            command=self.reload_data
+        )
+        self.btn_filtrar_fecha.pack(side="left", padx=5)
+        CTkToolTip(self.btn_filtrar_fecha, "Aplicar filtro de fechas seleccionado")
 
         # Inicializar estado de calendarios
         self._actualizar_estado_calendarios()
@@ -157,16 +164,17 @@ class TabFinanzas(ctk.CTkFrame):
         # Rediseño de la lógica de tablas para usar grid
         self.tree_ingresos_frame = ctk.CTkFrame(f_ingresos, fg_color="transparent")
         self.tree_ingresos_frame.grid(row=1, column=0, sticky="nsew", padx=10, pady=5)
-        self.tree_ingresos = self._setup_treeview(self.tree_ingresos_frame, ("id", "mensajero", "fecha", "comision", "aseo", "total"))
+        self.tree_ingresos = self._setup_treeview(self.tree_ingresos_frame, ("id", "mensajero", "fecha", "comision", "aseo", "bonos", "total"))
         
         self.tree_ingresos.heading("id", text="ID")
         self.tree_ingresos.heading("mensajero", text="Mensajero")
         self.tree_ingresos.heading("fecha", text="Fecha")
         self.tree_ingresos.heading("comision", text="Comisión")
         self.tree_ingresos.heading("aseo", text="Aseo")
+        self.tree_ingresos.heading("bonos", text="Bonos")
         self.tree_ingresos.heading("total", text="Total")
         
-        for col, width in zip(("id", "mensajero", "fecha", "comision", "aseo", "total"), (40, 130, 130, 90, 80, 100)):
+        for col, width in zip(("id", "mensajero", "fecha", "comision", "aseo", "bonos", "total"), (40, 130, 120, 80, 70, 70, 90)):
             self.tree_ingresos.column(col, width=width, anchor="center")
 
         # Footer Ingresos
@@ -268,12 +276,14 @@ class TabFinanzas(ctk.CTkFrame):
         for i, liq in enumerate(liquidaciones):
             comision = liq["comision_empresa"]
             aseo = liq["descuento_aseo"]
-            total_fila = comision + aseo
+            bonos = liq.get("total_bonos", 0)
+            total_fila = comision + aseo - bonos
             total_ingresos += total_fila
             tags = ("par",) if i % 2 == 1 else ()
             nombre_mensajero = liq.get("mensajero_nombre", "") or ""
             self.tree_ingresos.insert("", "end", values=(
-                liq["id"], nombre_mensajero, liq["fecha"], fmt_moneda(comision), fmt_moneda(aseo), fmt_moneda(total_fila)
+                liq["id"], nombre_mensajero, liq["fecha"], fmt_moneda(comision), 
+                fmt_moneda(aseo), fmt_moneda(bonos), fmt_moneda(total_fila)
             ), tags=tags)
         
         # Cargar Gastos
@@ -408,7 +418,8 @@ class TabFinanzas(ctk.CTkFrame):
         entry_pass.focus_set()
 
         def verificar(event=None):
-            if entry_pass.get() == db.get_app_password("operativa"):
+            pw_target = db.get_app_password("tab_finanzas")
+            if not pw_target or entry_pass.get() == pw_target:
                 modal.destroy()
                 callback()
             else:

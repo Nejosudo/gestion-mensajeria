@@ -2,21 +2,21 @@ import customtkinter as ctk
 
 # Colores
 COLORS = {
-    "bg_dark":      "#f4f7f6",
-    "bg_card":      "#ffffff",
-    "bg_input":     "#fdfdfd",
-    "accent":       "#3a86ff",
-    "accent_hover": "#2a6fdf",
-    "success":      "#27ae60",
-    "danger":       "#e74c3c",
-    "warning":      "#f39c12",
-    "text":         "#2d3436",
-    "text_muted":   "#636e72",
-    "border":       "#dfe6e9",
-    "table_header": "#f1f2f6",
-    "table_row_1":  "#ffffff",
-    "table_row_2":  "#f9f9f9",
-    "highlight":    "#eef2ff",
+    "bg_dark":      "#f3f4f6",     # Light gray background
+    "bg_card":      "#ffffff",     # White card
+    "bg_input":     "#f9fafb",     # Very light gray for inputs
+    "accent":       "#3b82f6",     # Pleasing blue
+    "accent_hover": "#2563eb",     # Darker blue hover
+    "success":      "#10b981",     # Emerald green
+    "danger":       "#ef4444",     # Red
+    "warning":      "#f59e0b",     # Amber
+    "text":         "#1f2937",     # Dark gray text
+    "text_muted":   "#6b7280",     # Muted text
+    "border":       "#e5e7eb",     # Border
+    "table_header": "#3b82f6",     # Blue header
+    "table_row_1":  "#ffffff",     # White row
+    "table_row_2":  "#f9fafb",     # Alt row
+    "highlight":    "#eff6ff",     # Blue highlight
 }
 
 def fmt_moneda(valor: float) -> str:

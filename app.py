@@ -1,3 +1,5 @@
+import os
+import tkinter as tk
 import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
 from datetime import datetime
@@ -8,6 +10,7 @@ from ui.tabs.tab_gestion import TabGestion
 from ui.tabs.tab_facturas import TabFacturas
 from ui.tabs.tab_finanzas import TabFinanzas
 from ui.tabs.tab_clientes import TabClientes
+from ui.modals import pedir_contrasena
 from ui.tabs.tab_turnero import TabTurnero, VentanaTurnero
 
 # ── Configuración global ──
@@ -21,9 +24,12 @@ class App(ctk.CTk):
         super().__init__()
 
         # ── Ventana ──
-        self.title("📦 Sistema de Mensajería — Gestión y Liquidación")
+        self.title("📦 Sistema de Gestión")
         self.minsize(1000, 650)
         self.configure(fg_color=COLORS["bg_dark"])
+
+        # Icono removido para versión genérica
+        pass
 
         db.init_db()  # Asegurar que las tablas (incluida Configuracion) existan
         self.withdraw()  # Oculta la ventana principal
@@ -32,24 +38,29 @@ class App(ctk.CTk):
     def _ventana_login(self):
         login = ctk.CTkToplevel(self)
         login.title("Acceso restringido")
-        login.geometry("340x180")
+        login.geometry("360x340")
         login.resizable(False, False)
         
         # Centrar en el centro de la pantalla
         self.update_idletasks()
         screen_w = login.winfo_screenwidth()
         screen_h = login.winfo_screenheight()
-        x = (screen_w // 2) - (340 // 2)
-        y = (screen_h // 2) - (180 // 2)
-        login.geometry(f"340x180+{x}+{y}")
+        x = (screen_w // 2) - (360 // 2)
+        y = (screen_h // 2) - (340 // 2)
+        login.geometry(f"360x340+{x}+{y}")
         
         login.lift()
         login.focus_force()
         login.after(100, login.grab_set)
 
-        ctk.CTkLabel(login, text="Ingrese la contraseña", font=ctk.CTkFont(size=15, weight="bold")).pack(pady=(20, 10))
-        entry_pass = ctk.CTkEntry(login, show="*", width=200)
-        entry_pass.pack(pady=5)
+        # Logo en el login removido para versión genérica
+        pass
+
+        ctk.CTkLabel(login, text="🔒", font=ctk.CTkFont(size=40), text_color=COLORS["danger"]).pack(pady=(25, 5))
+        ctk.CTkLabel(login, text="Acceso Restringido", font=ctk.CTkFont(size=18, weight="bold"), text_color=COLORS["danger"]).pack(pady=(0, 4))
+        ctk.CTkLabel(login, text="Ingrese la contraseña", font=ctk.CTkFont(size=13), text_color=COLORS["text_muted"]).pack(pady=(0, 15))
+        entry_pass = ctk.CTkEntry(login, show="*", width=220, height=36, border_color=COLORS["danger"], justify="center")
+        entry_pass.pack(pady=(0, 12))
 
         def check_pass():
             if entry_pass.get() == db.get_app_password("login"):
@@ -60,7 +71,12 @@ class App(ctk.CTk):
                 entry_pass.delete(0, "end")
                 entry_pass.focus()
 
-        ctk.CTkButton(login, text="Entrar", command=check_pass).pack(pady=15)
+        ctk.CTkButton(
+            login, text="Entrar", command=check_pass,
+            width=220, height=36,
+            fg_color=COLORS["danger"], hover_color="#dc2626",
+            font=ctk.CTkFont(size=13, weight="bold")
+        ).pack(pady=5)
         entry_pass.bind("<Return>", lambda e: check_pass())
         entry_pass.focus()
 
@@ -68,7 +84,7 @@ class App(ctk.CTk):
         # Centrar y maximizar ANTES de mostrar la ventana principal
         ancho = 1180
         alto = 750
-        x = (self.winfo_screenwidth() // 2) - (ancho // 2)
+        x = (self.winfo_screenwidth() // 2) - (ancho // 2)          
         y = (self.winfo_screenheight() // 2) - (alto // 2)
         self.geometry(f"{ancho}x{alto}+{x}+{y}")
         
@@ -107,15 +123,18 @@ class App(ctk.CTk):
         """Crea el layout principal con CTkTabview."""
 
         # ── Header ──
-        header = ctk.CTkFrame(self, height=60, fg_color=COLORS["bg_card"], corner_radius=0)
+        header = ctk.CTkFrame(self, height=85, fg_color=COLORS["bg_card"], corner_radius=0)
         header.pack(fill="x")
         header.pack_propagate(False)
 
+        texto_header = "📦  SISTEMA DE GESTIÓN"
+        pad_x = 20
+
         ctk.CTkLabel(
-            header, text="📦  SISTEMA DE MENSAJERÍA",
+            header, text=texto_header,
             font=ctk.CTkFont(family=("Arial", "Segoe UI"), size=20, weight="bold"),
             text_color=COLORS["accent"]
-        ).pack(side="left", padx=20)
+        ).pack(side="left", padx=pad_x)
 
         self.lbl_fecha = ctk.CTkLabel(
             header,
@@ -130,7 +149,7 @@ class App(ctk.CTk):
             fg_color="transparent", text_color=COLORS["text"],
             hover_color=COLORS["border"],
             font=ctk.CTkFont(size=20),
-            command=self._abrir_configuracion
+            command=lambda: pedir_contrasena(self, self._real_abrir_configuracion, tipo="operativa")
         )
         self.btn_config.pack(side="right", padx=5)
         
@@ -147,6 +166,7 @@ class App(ctk.CTk):
             segmented_button_unselected_color=COLORS["bg_card"],
             segmented_button_unselected_hover_color=COLORS["border"],
             corner_radius=12,
+            text_color=COLORS["text"],
             command=self._on_tab_switch
         )
         self.tabview.pack(fill="both", expand=True, padx=15, pady=(5, 15))
@@ -163,16 +183,56 @@ class App(ctk.CTk):
         self.tab_facturas = TabFacturas(tab3)
         self.tab_finanzas = TabFinanzas(tab4)
         
+        self.current_tab = self.tabview.get()
+        
 
-        # Forzar color negro en el texto de las pestañas
+        # Forzar color de texto en las pestañas
         try:
             self.tabview._segmented_button.configure(
                 text_color="#000000",
-                selected_text_color="#3a86ff", # Azul acento cuando está seleccionado
-                unselected_text_color="#636e72"
+                selected_text_color=COLORS["accent"],
+                unselected_text_color=COLORS["text_muted"]
             )
         except Exception:
             pass
+
+    def _on_tab_switch(self):
+        tab = self.tabview.get()
+        if "Clientes" in tab:
+            try:
+                self.tabview.configure(
+                    segmented_button_selected_color="#ea580c",
+                    segmented_button_selected_hover_color="#c2410c"
+                )
+                self.tabview._segmented_button.configure(
+                    selected_color="#ea580c",
+                    selected_hover_color="#c2410c",
+                    selected_text_color="#ea580c"
+                )
+            except Exception:
+                pass
+            if hasattr(self, 'tab_clientes'):
+                self.tab_clientes.reload_data()
+        else:
+            try:
+                self.tabview.configure(
+                    segmented_button_selected_color=COLORS["accent"],
+                    segmented_button_selected_hover_color=COLORS["accent_hover"]
+                )
+                self.tabview._segmented_button.configure(
+                    selected_color=COLORS["accent"],
+                    selected_hover_color=COLORS["accent_hover"],
+                    selected_text_color=COLORS["accent"]
+                )
+            except Exception:
+                pass
+            if "Facturas" in tab and hasattr(self, 'tab_facturas'):
+                self.tab_facturas.reload_data()
+            elif "Finanzas" in tab or "Ingresos" in tab:
+                if hasattr(self, 'tab_finanzas'):
+                    self.tab_finanzas.reload_data()
+            elif "Gestión" in tab and hasattr(self, 'tab_gestion'):
+                self.tab_gestion._cargar_mensajeros()
 
     def _update_clock(self):
         """Actualiza la hora cada segundo."""
@@ -180,13 +240,6 @@ class App(ctk.CTk):
         texto = ahora.strftime("📅 %d/%m/%Y   —   🕒 %H:%M:%S")
         self.lbl_fecha.configure(text=texto)
         self.after(1000, self._update_clock)
-
-    def _on_tab_switch(self):
-        tab = self.tabview.get()
-        if "Clientes" in tab and hasattr(self, 'tab_clientes'):
-            self.tab_clientes.reload_data()
-        elif "Facturas" in tab and hasattr(self, 'tab_facturas'):
-            self.tab_facturas.reload_data()
 
     def refresh_facturas(self):
         """Llamado desde tab_gestion cuando se ejecuta una liquidación."""
@@ -200,17 +253,17 @@ class App(ctk.CTk):
         if hasattr(self, 'tab_gestion'):
             self.tab_gestion._cargar_mensajeros()
 
-    def _abrir_configuracion(self):
-        """Abre ventana de configuración para cambio de contraseña y porcentaje."""
+    def _real_abrir_configuracion(self):
+        """Abre ventana de configuración (llamada interna tras validación)."""
         modal = ctk.CTkToplevel(self)
         modal.title("Configuración")
-        modal.geometry("420x550")
+        modal.geometry("420x700")
         modal.resizable(False, False)
         
         # Centrar relativo a la principal
         x = self.winfo_x() + (self.winfo_width() // 2) - 210
-        y = self.winfo_y() + (self.winfo_height() // 2) - 275
-        modal.geometry(f"420x550+{x}+{y}")
+        y = self.winfo_y() + (self.winfo_height() // 2) - 350
+        modal.geometry(f"420x700+{x}+{y}")
 
         # Asegurar que sea visible antes del grab_set
         modal.after(10, modal.focus_force)
@@ -218,9 +271,9 @@ class App(ctk.CTk):
 
         ctk.CTkLabel(modal, text="⚙️ Configuración de Seguridad", font=ctk.CTkFont(size=18, weight="bold")).pack(pady=(20, 10))
 
-        # Frame contenedor
-        container = ctk.CTkFrame(modal, fg_color="transparent")
-        container.pack(pady=10, padx=40, fill="both")
+        # Frame contenedor con scroll
+        container = ctk.CTkScrollableFrame(modal, fg_color="transparent")
+        container.pack(pady=10, padx=20, fill="both", expand=True)
 
         # --- SECCIÓN: CONTRASEÑA LOGIN ---
         group_login = ctk.CTkFrame(container, fg_color=COLORS["bg_card"], border_width=1, border_color=COLORS["border"])
@@ -296,6 +349,32 @@ class App(ctk.CTk):
 
         ctk.CTkButton(group_op, text="Actualizar Operativa", height=30, fg_color=COLORS["danger"], command=guardar_op).pack(pady=10)
 
+        # --- SECCIÓN: CONTRASEÑAS DE BOTONES (POR PESTAÑA) ---
+        group_tabs = ctk.CTkFrame(container, fg_color=COLORS["bg_card"], border_width=1, border_color=COLORS["border"])
+        group_tabs.pack(fill="x", pady=(0, 15), ipady=10)
+        ctk.CTkLabel(group_tabs, text="🔒 Contraseñas de Botones por Pestaña", font=ctk.CTkFont(weight="bold")).pack(pady=5)
+        ctk.CTkLabel(group_tabs, text="Define claves para los botones (Eliminar/Editar) de cada zona.\nDeja en blanco para no pedir contraseña en esa pestaña.", 
+                     font=ctk.CTkFont(size=11), text_color="gray", justify="center").pack()
+
+        tab_configs = [
+            ("Gestión", "tab_gestion"),
+            ("Clientes", "tab_clientes"),
+            ("Facturas", "tab_facturas"),
+            ("Finanzas", "tab_finanzas")
+        ]
+
+        for label, key in tab_configs:
+            f = ctk.CTkFrame(group_tabs, fg_color="transparent")
+            f.pack(fill="x", padx=20, pady=2)
+            ctk.CTkLabel(f, text=label, width=80, anchor="w").pack(side="left")
+            
+            val_actual = db.get_app_password(key)
+            ent = ctk.CTkEntry(f, show="*", height=28, placeholder_text="Sin contraseña")
+            ent.insert(0, val_actual)
+            ent.pack(side="right", fill="x", expand=True)
+            
+            ent.bind("<FocusOut>", lambda event, k=key, e=ent: db.set_app_password(e.get(), k))
+
         # --- SECCIÓN: PORCENTAJE EMPRESA ---
         group_pct = ctk.CTkFrame(container, fg_color=COLORS["bg_card"], border_width=1, border_color=COLORS["border"])
         group_pct.pack(fill="x", pady=(0, 15), ipady=10)
@@ -333,7 +412,45 @@ class App(ctk.CTk):
 
         ctk.CTkButton(group_pct, text="Guardar Porcentaje", height=30, fg_color=COLORS["success"], command=guardar_pct).pack(pady=10)
 
-        ctk.CTkButton(modal, text="Cerrar Configuración", fg_color="gray", command=modal.destroy, width=150).pack(pady=10)
+        # --- SECCIÓN: VALOR ASEO ---
+        group_aseo = ctk.CTkFrame(container, fg_color=COLORS["bg_card"], border_width=1, border_color=COLORS["border"])
+        group_aseo.pack(fill="x", pady=(0, 15), ipady=10)
+        ctk.CTkLabel(group_aseo, text="🧼 Valor de Aseo Diario", font=ctk.CTkFont(weight="bold")).pack(pady=5)
+        
+        f_aseo = ctk.CTkFrame(group_aseo, fg_color="transparent")
+        f_aseo.pack(fill="x", padx=20)
+        
+        try: aseo_val = db.get_valor_aseo()
+        except: aseo_val = 1000
+        
+        ctk.CTkLabel(f_aseo, text="Monto de Aseo ($):", anchor="w").pack(fill="x")
+        ent_aseo = ctk.CTkEntry(f_aseo, height=32)
+        ent_aseo.pack(fill="x", pady=2)
+        ent_aseo.insert(0, str(int(aseo_val)))
+
+        def guardar_aseo():
+            auth = pass_auth_aseo.get()
+            if auth != db.get_app_password("operativa"):
+                CTkMessagebox(title="Error", message="Contraseña operativa incorrecta.", icon="cancel")
+                return
+            try:
+                val = float(ent_aseo.get())
+                db.set_valor_aseo(val)
+                CTkMessagebox(title="Éxito", message="Valor de aseo actualizado.", icon="check")
+                pass_auth_aseo.delete(0, "end")
+            except:
+                CTkMessagebox(title="Error", message="Ingresa un valor numérico válido.", icon="warning")
+
+        ctk.CTkLabel(f_aseo, text="Autorizar con Pass Operativa:", anchor="w", text_color=COLORS["danger"]).pack(fill="x")
+        pass_auth_aseo = ctk.CTkEntry(f_aseo, show="*", placeholder_text="Pass Operativa", height=32)
+        pass_auth_aseo.pack(fill="x", pady=2)
+
+        ctk.CTkButton(group_aseo, text="Guardar Valor Aseo", height=30, fg_color=COLORS["success"], command=guardar_aseo).pack(pady=10)
+
+        def intentar_cerrar():
+            pedir_contrasena(modal, modal.destroy, tipo="operativa")
+
+        ctk.CTkButton(modal, text="Cerrar Configuración", fg_color="gray", command=intentar_cerrar, width=150).pack(pady=10)
 
         # El botón de cerrar ya está arriba.
 

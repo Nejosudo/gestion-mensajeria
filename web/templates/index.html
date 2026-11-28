@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Gestión de Mensajería</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Contenedor de notificaciones Toast -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ══ PANTALLA DE LOGIN (estilo app móvil Flet) ══ -->
+  <section id="login-view" class="login-view">
+    <div class="login-wrapper">
+      <div class="login-avatar" aria-hidden="true">📦</div>
+      <h1 class="login-app-title">Sistema de Mensajería</h1>
+      <p class="login-app-subtitle">Gestión y Liquidación</p>
+
+      <div class="login-card">
+        <p class="login-card-title">🔐 Acceso restringido</p>
+        <form id="login-form" class="login-form">
+          <label for="login-password" class="sr-only">Contraseña de acceso</label>
+          <div class="password-wrap">
+            <input
+              id="login-password"
+              type="password"
+              class="input"
+              placeholder="Contraseña"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" id="toggle-login-pwd" class="password-toggle" aria-label="Mostrar u ocultar contraseña" title="Mostrar/Ocultar">
+              👁️
+            </button>
+          </div>
+          <button type="submit" id="login-submit" class="btn btn-primary btn-block">
+            Entrar
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ APLICACIÓN PRINCIPAL ══ -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Header superior -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="brand-logo" aria-hidden="true">📦</span>
+        <div class="brand-text">
+          <span class="brand-title">SISTEMA DE GESTIÓN</span>
+          <span class="brand-subtitle">Mensajería y Domicilios</span>
+        </div>
+      </div>
+
+      <!-- Navegación de pestañas en escritorio/tablet -->
+      <nav class="desktop-nav" aria-label="Navegación principal">
+        <button class="nav-tab active" data-tab="gestion">🏍️ <span>Gestión</span></button>
+        <button class="nav-tab" data-tab="clientes">👥 <span>Clientes</span></button>
+        <button class="nav-tab" data-tab="facturas">📊 <span>Facturas</span></button>
+        <button class="nav-tab" data-tab="finanzas">💰 <span>Finanzas</span></button>
+      </nav>
+
+      <div class="header-right">
+        <span id="live-clock" class="live-clock"></span>
+        <button id="btn-theme-toggle" class="btn btn-ghost btn-icon" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          🌙
+        </button>
+        <button id="btn-open-config" class="btn btn-ghost btn-icon" title="Configuración de seguridad" aria-label="Configuración">
+          ⚙️
+        </button>
+        <button id="btn-logout" class="btn btn-ghost btn-icon" title="Cerrar sesión" aria-label="Cerrar sesión">
+          🚪
+        </button>
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <!-- ── PESTAÑA 1: GESTIÓN DE MENSAJEROS Y TURNERO ── -->
+      <section id="tab-gestion" class="tab-panel active">
+        <div class="gestion-grid">
+          <!-- Columna 1: Lista de Mensajeros -->
+          <aside class="card panel-mensajeros">
+            <div class="card-header">
+              <h2>🏍️ Mensajeros</h2>
+              <button id="btn-nuevo-mensajero" class="btn btn-primary btn-sm">+ Nuevo</button>
+            </div>
+            <div class="search-box">
+              <input id="search-mensajeros" type="search" class="input" placeholder="Buscar mensajero o ID..." />
+            </div>
+            <div id="mensajeros-list" class="mensajeros-list"></div>
+          </aside>
+
+          <!-- Columna 2: Detalle del Mensajero y Servicios -->
+          <div class="panel-detalle">
+            <div id="mensajero-empty" class="card empty-state">
+              <div class="empty-icon">👈</div>
+              <h3>Selecciona un mensajero</h3>
+              <p>Elige un mensajero de la lista para gestionar sus servicios, base de cambio y liquidación.</p>
+            </div>
+
+            <div id="mensajero-active" class="hidden">
+              <button id="btn-volver-mensajeros" type="button" class="btn btn-outline btn-sm mobile-only">
+                ← Volver a la lista de mensajeros
+              </button>
+              <!-- Cabecera del mensajero seleccionado -->
+              <div class="card mensajero-hero">
+                <div class="mensajero-hero-top">
+                  <div>
+                    <div class="mensajero-badges">
+                      <span id="sel-m-id" class="badge badge-blue">#0</span>
+                      <span id="sel-m-estado" class="badge badge-green">Trabajando</span>
+                    </div>
+                    <h2 id="sel-m-nombre" class="hero-name">-</h2>
+                    <p id="sel-m-meta" class="hero-meta">-</p>
+                  </div>
+                  <div class="hero-actions">
+                    <button id="btn-encolar-seleccionado" class="btn btn-success btn-sm" title="Enviar al turnero FIFO">🚦 Encolar</button>
+                    <button id="btn-editar-mensajero" class="btn btn-outline btn-sm">✏️ Editar</button>
+                    <button id="btn-eliminar-mensajero" class="btn btn-danger-outline btn-sm">🗑️ Eliminar</button>
+                  </div>
+                </div>
+
+                <!-- Base de cambio -->
+                <div class="base-bar">
+                  <div class="base-info">
+                    <span class="label-muted">Base actual:</span>
+                    <strong id="sel-m-base-display" class="text-blue">$0</strong>
+                  </div>
+                  <form id="form-base" class="base-form">
+                    <input id="input-base" type="number" min="0" step="500" class="input input-sm" placeholder="Nueva base" />
+                    <button type="submit" class="btn btn-outline btn-sm">Actualizar Base</button>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Formulario rápido: Nuevo Servicio -->
+              <div class="card">
+                <div class="card-header">
+                  <h3>➕ Registrar Servicio / Bono</h3>
+                </div>
+                <form id="form-servicio" class="servicio-form">
+                  <div class="form-grid-4">
+                    <div class="form-group">
+                      <label for="srv-valor">Valor ($)</label>
+                      <input id="srv-valor" type="number" min="0" step="500" class="input" value="5000" required />
+                    </div>
+                    <div class="form-group autocomplete-wrap">
+                      <label for="srv-cliente">Cliente (opcional)</label>
+                      <input id="srv-cliente" type="text" class="input" placeholder="Nombre del cliente..." autocomplete="off" />
+                      <div id="srv-cliente-sugerencias" class="autocomplete-list hidden"></div>
+                    </div>
+                    <div class="form-group">
+                      <label for="srv-desc">Descripción / Dirección</label>
+                      <input id="srv-desc" type="text" class="input" placeholder="Detalle del servicio..." />
+                    </div>
+                    <div class="form-group">
+                      <label for="srv-bono">Bono ($)</label>
+                      <input id="srv-bono" type="number" min="0" step="500" class="input" value="0" />
+                    </div>
+                  </div>
+                  <div class="form-actions-between">
+                    <div class="quick-chips" aria-label="Valores frecuentes">
+                      <span class="label-muted">Rápido:</span>
+                      <button type="button" class="chip-btn" data-srv-valor="5000">$5.000</button>
+                      <button type="button" class="chip-btn" data-srv-valor="6000">$6.000</button>
+                      <button type="button" class="chip-btn" data-srv-valor="8000">$8.000</button>
+                      <button type="button" class="chip-btn" data-srv-valor="10000">$10.000</button>
+                    </div>
+                    <button type="submit" id="btn-submit-servicio" class="btn btn-success">Agregar Servicio</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Tabla/Lista de servicios pendientes + resumen liquidación -->
+              <div class="card">
+                <div class="card-header">
+                  <h3>📋 Servicios Pendientes (<span id="pendientes-count">0</span>)</h3>
+                  <button id="btn-abrir-liquidacion" class="btn btn-primary" disabled>
+                    💵 Liquidar Mensajero
+                  </button>
+                </div>
+
+                <div class="preview-strip">
+                  <div class="preview-item"><span>Subtotal</span><strong id="prev-subtotal">$0</strong></div>
+                  <div class="preview-item"><span>Comisión</span><strong id="prev-comision" class="text-danger">$0</strong></div>
+                  <div class="preview-item"><span>Aseo</span><strong id="prev-aseo" class="text-danger">$0</strong></div>
+                  <div class="preview-item"><span>Bonos</span><strong id="prev-bonos" class="text-success">$0</strong></div>
+                  <div class="preview-item highlight"><span>Neto Mensajero</span><strong id="prev-neto">$0</strong></div>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Descripción</th>
+                        <th class="text-right">Valor</th>
+                        <th class="text-right">Bono</th>
+                        <th class="text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody id="servicios-pendientes-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna 3: Turnero FIFO -->
+          <aside class="card panel-turnero">
+            <div class="card-header">
+              <h2>🚦 Turnero FIFO</h2>
+              <button id="btn-limpiar-turnero" class="btn btn-danger-outline btn-sm" title="Vaciar cola">Limpiar</button>
+            </div>
+            <div class="turnero-add">
+              <select id="turnero-select" class="input">
+                <option value="">Seleccionar mensajero...</option>
+              </select>
+              <button id="btn-agregar-turno" class="btn btn-primary btn-sm">Encolar</button>
+            </div>
+            <div id="turnero-list" class="turnero-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ── PESTAÑA 2: CLIENTES Y GRUPOS (TEMA NARANJA) ── -->
+      <section id="tab-clientes" class="tab-panel theme-orange">
+        <div class="card toolbar-card">
+          <div class="toolbar-row">
+            <div class="toolbar-title">
+              <h2>👥 Directorio de Clientes</h2>
+              <span id="clientes-count-badge" class="badge badge-orange">0 clientes</span>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-gestionar-grupos" class="btn btn-outline">🏷️ Grupos</button>
+              <button id="btn-nuevo-cliente" class="btn btn-orange">+ Nuevo Cliente</button>
+            </div>
+          </div>
+
+          <div class="filters-row">
+            <input id="search-clientes" type="search" class="input search-grow" placeholder="Buscar por nombre o teléfono..." />
+            <div class="filter-pills" data-filter-group="clientes">
+              <button class="pill active" data-filtro="todo">Todo</button>
+              <button class="pill" data-filtro="hoy">Hoy</button>
+              <button class="pill" data-filtro="semana">Semana</button>
+              <button class="pill" data-filtro="mes">Mes</button>
+            </div>
+            <select id="filter-grupo-clientes" class="input select-compact">
+              <option value="">Todos los grupos</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="clientes-grid" class="clientes-grid"></div>
+      </section>
+
+      <!-- ── PESTAÑA 3: FACTURAS E INFORMES ── -->
+      <section id="tab-facturas" class="tab-panel">
+        <div class="card toolbar-card">
+          <div class="toolbar-row">
+            <div class="toolbar-title">
+              <h2>📊 Facturas y Liquidaciones</h2>
+            </div>
+            <div class="toolbar-actions">
+              <button id="btn-export-pendientes" class="btn btn-outline">📥 Excel Pendientes</button>
+              <button id="btn-export-liquidaciones" class="btn btn-success">📥 Excel Liquidaciones</button>
+            </div>
+          </div>
+
+          <div class="filters-row">
+            <div class="filter-pills" data-filter-group="facturas">
+              <button class="pill active" data-filtro="hoy">Hoy</button>
+              <button class="pill" data-filtro="semana">Semana</button>
+              <button class="pill" data-filtro="mes">Mes</button>
+              <button class="pill" data-filtro="todo">Todo</button>
+            </div>
+            <div class="date-range-inputs">
+              <input id="facturas-desde" type="date" class="input input-sm" title="Desde" />
+              <span>a</span>
+              <input id="facturas-hasta" type="date" class="input input-sm" title="Hasta" />
+              <button id="btn-facturas-rango" class="btn btn-primary btn-sm">Filtrar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-3-compact">
+          <div class="card kpi-card kpi-info">
+            <span class="kpi-label">Liquidaciones del periodo</span>
+            <strong id="fac-kpi-count" class="kpi-value">0</strong>
+          </div>
+          <div class="card kpi-card kpi-success">
+            <span class="kpi-label">Subtotal Servicios</span>
+            <strong id="fac-kpi-subtotal" class="kpi-value">$0</strong>
+          </div>
+          <div class="card kpi-card kpi-info">
+            <span class="kpi-label">Comisión Empresa</span>
+            <strong id="fac-kpi-comision" class="kpi-value">$0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Mensajero</th>
+                  <th class="text-center">Serv.</th>
+                  <th class="text-right">Subtotal</th>
+                  <th class="text-right">Comisión</th>
+                  <th class="text-right">Aseo</th>
+                  <th class="text-right">Bonos</th>
+                  <th class="text-right">Neto Mensajero</th>
+                  <th class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="facturas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── PESTAÑA 4: FINANZAS (INGRESOS Y GASTOS) ── -->
+      <section id="tab-finanzas" class="tab-panel">
+        <div class="card toolbar-card">
+          <div class="toolbar-row">
+            <h2>💰 Ingresos y Gastos Operativos</h2>
+            <button id="btn-nuevo-gasto" class="btn btn-danger">+ Registrar Gasto</button>
+          </div>
+          <div class="filters-row">
+            <div class="filter-pills" data-filter-group="finanzas">
+              <button class="pill active" data-filtro="hoy">Hoy</button>
+              <button class="pill" data-filtro="semana">Semana</button>
+              <button class="pill" data-filtro="mes">Mes</button>
+              <button class="pill" data-filtro="todo">Todo</button>
+            </div>
+            <div class="date-range-inputs">
+              <input id="finanzas-desde" type="date" class="input input-sm" />
+              <span>a</span>
+              <input id="finanzas-hasta" type="date" class="input input-sm" />
+              <button id="btn-finanzas-rango" class="btn btn-primary btn-sm">Filtrar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="kpi-grid">
+          <div class="card kpi-card kpi-success">
+            <span class="kpi-label">Total Ingresos (Comisión + Aseo - Bonos)</span>
+            <strong id="kpi-ingresos" class="kpi-value">$0</strong>
+          </div>
+          <div class="card kpi-card kpi-danger">
+            <span class="kpi-label">Total Gastos Operativos</span>
+            <strong id="kpi-gastos" class="kpi-value">$0</strong>
+          </div>
+          <div class="card kpi-card kpi-info" id="kpi-balance-card">
+            <span class="kpi-label">💵 Neto</span>
+            <strong id="kpi-balance" class="kpi-value">$0</strong>
+          </div>
+        </div>
+
+        <!-- Desglose de Ingresos (adaptado de finanzas_view.py) -->
+        <div class="card desglose-card">
+          <div class="card-header">
+            <h3>📊 Desglose de Ingresos</h3>
+          </div>
+          <div class="desglose-grid">
+            <div class="desglose-row"><span>Comisiones de Empresa</span><strong id="fin-desg-comision" class="text-success">$0</strong></div>
+            <div class="desglose-row"><span>Descuentos de Aseo</span><strong id="fin-desg-aseo" class="text-blue">$0</strong></div>
+            <div class="desglose-row"><span>Bonos Pagados</span><strong id="fin-desg-bonos" class="text-danger">-$0</strong></div>
+            <div class="desglose-row desglose-total"><span>Total Ingresos Netos</span><strong id="fin-desg-total" class="text-success">$0</strong></div>
+          </div>
+        </div>
+
+        <div class="finanzas-grid">
+          <div class="card">
+            <div class="card-header"><h3>🧾 Gastos Registrados</h3></div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Descripción</th>
+                    <th class="text-right">Monto</th>
+                    <th class="text-center">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="gastos-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>📈 Ingresos por Liquidaciones</h3></div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Mensajero</th>
+                    <th class="text-right">Comisión</th>
+                    <th class="text-right">Aseo</th>
+                    <th class="text-right">Bonos</th>
+                    <th class="text-right">Ingreso Neto</th>
+                  </tr>
+                </thead>
+                <tbody id="finanzas-liq-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navegación inferior fija en móviles -->
+    <nav class="mobile-nav" aria-label="Navegación móvil">
+      <button class="mobile-tab active" data-tab="gestion">
+        <span class="m-icon">🏍️</span>
+        <span class="m-label">Gestión</span>
+      </button>
+      <button class="mobile-tab" data-tab="clientes">
+        <span class="m-icon">👥</span>
+        <span class="m-label">Clientes</span>
+      </button>
+      <button class="mobile-tab" data-tab="facturas">
+        <span class="m-icon">📊</span>
+        <span class="m-label">Facturas</span>
+      </button>
+      <button class="mobile-tab" data-tab="finanzas">
+        <span class="m-icon">💰</span>
+        <span class="m-label">Finanzas</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ══ MODAL GENÉRICO REUTILIZABLE ══ -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button id="modal-close" class="btn btn-ghost btn-icon" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
